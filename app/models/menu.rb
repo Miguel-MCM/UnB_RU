@@ -104,24 +104,46 @@ class Menu < ApplicationRecord
   end
   private_class_method :criar_do_json
 
+  # Campos do Menu preenchidos no café da manhã, com a chave de cada um no arquivo.
+  CAMPOS_DO_CAFE = {
+    standard_dish: "complemento_padrao", ovolacto_dish: "complemento_ovolactovegetariano",
+    vegan_dish: "complemento_vegetariano_estrito", extra_option: "opcao_extra"
+  }.freeze
+
+  # Campos do Menu copiados diretamente do arquivo no almoço e no jantar.
+  CAMPOS_DO_PRATO = {
+    standard_dish: "prato_principal_padrao", ovolacto_dish: "prato_principal_ovolactovegetariano",
+    vegan_dish: "prato_principal_vegetariano_estrito", garnish: "guarnicao",
+    dessert: "sobremesa", beverage: "bebida", soup: "sopa"
+  }.freeze
+
   # Converte uma refeição do arquivo nos campos do Menu.
   #
   # Argumentos:: +tipo+ (String) e +refeicao+ (Hash).
-  # Retorno:: Hash de atributos. O café da manhã usa os "complementos"; almoço e
-  #           jantar, os pratos principais, as saladas, a sopa e a torrada.
+  # Retorno:: Hash de atributos. O café da manhã usa os "complementos"
+  #           (CAMPOS_DO_CAFE); almoço e jantar, os pratos principais
+  #           (CAMPOS_DO_PRATO), as saladas, os acompanhamentos e a torrada.
   # Efeitos colaterais:: nenhum.
   def self.atributos_do_json(tipo, refeicao)
-    if tipo == "cafe_da_manha"
-      { standard_dish: refeicao["complemento_padrao"], ovolacto_dish: refeicao["complemento_ovolactovegetariano"],
-        vegan_dish: refeicao["complemento_vegetariano_estrito"], extra_option: refeicao["opcao_extra"] }
-    else
-      { standard_dish: refeicao["prato_principal_padrao"], ovolacto_dish: refeicao["prato_principal_ovolactovegetariano"],
-        vegan_dish: refeicao["prato_principal_vegetariano_estrito"], salads: listar(refeicao.values_at("salada_1", "salada_2")),
-        garnish: refeicao["guarnicao"], side_dishes: listar(refeicao["acompanhamentos"]), dessert: refeicao["sobremesa"],
-        beverage: refeicao["bebida"], soup: refeicao["sopa"], has_toast: refeicao["torrada"].present? }
-    end
+    return extrair(CAMPOS_DO_CAFE, refeicao) if tipo == "cafe_da_manha"
+
+    extrair(CAMPOS_DO_PRATO, refeicao).merge(
+      salads: listar(refeicao.values_at("salada_1", "salada_2")),
+      side_dishes: listar(refeicao["acompanhamentos"]),
+      has_toast: refeicao["torrada"].present?
+    )
   end
-  private_class_method :atributos_do_json
+
+  # Lê do arquivo os valores dos campos informados.
+  #
+  # Argumentos:: +campos+ (Hash de atributo do Menu para chave do arquivo) e
+  #              +refeicao+ (Hash da refeição no arquivo).
+  # Retorno:: Hash de atributos do Menu; chaves ausentes no arquivo viram +nil+.
+  # Efeitos colaterais:: nenhum.
+  def self.extrair(campos, refeicao)
+    campos.transform_values { |chave| refeicao[chave] }
+  end
+  private_class_method :atributos_do_json, :extrair
 
   # Junta itens em texto corrido ("a, b e c").
   #

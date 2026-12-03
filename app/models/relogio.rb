@@ -14,8 +14,12 @@ class Relogio < ApplicationRecord
 
   # Deslocamento, em minutos, de cada sentido de DESLOCAR (setas + e −).
   PASSO_EM_MINUTOS = 30
+  # Minutos somados ao deslocamento por sentido aceito em #deslocar!.
   SENTIDOS = { "mais" => PASSO_EM_MINUTOS, "menos" => -PASSO_EM_MINUTOS }.freeze
 
+  ##
+  # :attr_reader: horario_simulado
+  # Texto do último horário pedido em #ajustar_para (validado antes de gravar).
   attr_reader :horario_simulado
 
   validates :deslocamento_segundos, numericality: { only_integer: true }
@@ -82,10 +86,24 @@ class Relogio < ApplicationRecord
     end
 
     private
+      # Indica se o deslocamento em cache precisa ser relido do banco.
+      #
+      # Argumentos:: nenhum.
+      # Retorno:: +true+ quando nunca foi lido ou a leitura tem mais de
+      #           VALIDADE_DO_CACHE segundo; +false+ caso contrário.
+      # Efeitos colaterais:: nenhum.
       def cache_vencido?
         @verificado_em.nil? || Process.clock_gettime(Process::CLOCK_MONOTONIC) - @verificado_em > VALIDADE_DO_CACHE
       end
 
+      # Relê o deslocamento do banco e renova o cache.
+      #
+      # Argumentos:: nenhum.
+      # Retorno:: o horário monotônico da leitura (Float).
+      # Efeitos colaterais:: consulta o banco; sem tabela ou conexão, o
+      #                      deslocamento em cache vira 0. Marca a leitura em
+      #                      andamento para que +Time.now+ chamado durante a
+      #                      consulta não entre em recursão.
       def recarregar_deslocamento
         @carregando = true
         @deslocamento = ActiveRecord::Base.with_connection { first&.deslocamento_segundos } || 0
@@ -146,6 +164,11 @@ class Relogio < ApplicationRecord
   end
 
   private
+    # Grava o ajuste quando o horário pedido é válido.
+    #
+    # Argumentos:: nenhum.
+    # Retorno:: +true+ quando gravou; +false+ quando a validação falhou.
+    # Efeitos colaterais:: grava o deslocamento e limpa o cache do processo.
     def persistir_ajuste
       return false unless valid?
 
@@ -154,12 +177,22 @@ class Relogio < ApplicationRecord
       true
     end
 
+    # Converte o horário pedido em Time no fuso do sistema.
+    #
+    # Argumentos:: nenhum (lê +horario_simulado+).
+    # Retorno:: Time, ou +nil+ quando o texto está vazio ou é inválido.
+    # Efeitos colaterais:: nenhum.
     def interpretar_horario
       Time.zone.parse(@horario_simulado) if @horario_simulado.present?
     rescue ArgumentError
       nil
     end
 
+    # Validação: o horário pedido precisa estar preenchido e ser uma data válida.
+    #
+    # Argumentos:: nenhum.
+    # Retorno:: +nil+.
+    # Efeitos colaterais:: adiciona erro +blank+ ou +invalid+ em +horario_simulado+.
     def horario_simulado_valido
       return if @horario_simulado.nil?
 

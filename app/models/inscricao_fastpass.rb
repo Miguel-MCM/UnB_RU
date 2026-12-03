@@ -85,17 +85,30 @@ class InscricaoFastpass < ApplicationRecord
   #                      (só em desenvolvimento), a inscrição criada já é
   #                      sorteada e notificada (ver #sortear_e_notificar!).
   def self.inscrever!(user:, time_frame:)
-    inscricao = nil
-    time_frame.turno.with_lock do
-      inscricao = new(user:, time_frame:, sorteio: Sorteio.do_dia!(time_frame.turno))
-      inscricao.save
-    end
-    inscricao.sortear_e_notificar! if inscricao.persisted? && Rails.configuration.x.fastpass.sorteio_automatico
-    inscricao
-  rescue ActiveRecord::RecordNotUnique
-    inscricao.errors.add(:base, :um_time_frame_por_turno)
+    inscricao = new(user:, time_frame:)
+    inscricao.sortear_e_notificar! if gravar_inscricao(inscricao) && Rails.configuration.x.fastpass.sorteio_automatico
     inscricao
   end
+
+  # Grava a inscrição no sorteio do dia, com lock no turno do time-frame.
+  #
+  # Argumentos:: +inscricao+ (InscricaoFastpass) ainda não persistida.
+  # Retorno:: +true+ quando gravou; +false+ quando as validações ou o índice
+  #           único (um time-frame por turno) recusaram a inscrição.
+  # Efeitos colaterais:: adquire lock no +Turno+, pode criar o +Sorteio+ do dia,
+  #                      grava a inscrição e, na violação do índice único,
+  #                      adiciona o erro +um_time_frame_por_turno+.
+  def self.gravar_inscricao(inscricao)
+    turno = inscricao.time_frame.turno
+    turno.with_lock do
+      inscricao.sorteio = Sorteio.do_dia!(turno)
+      inscricao.save
+    end
+  rescue ActiveRecord::RecordNotUnique
+    inscricao.errors.add(:base, :um_time_frame_por_turno)
+    false
+  end
+  private_class_method :gravar_inscricao
 
   # Marca a inscrição como sorteada e notifica o estudante. Atalho para testar
   # o FastPass manualmente enquanto o algoritmo de sorteio não existe.

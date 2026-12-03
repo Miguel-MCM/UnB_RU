@@ -53,10 +53,20 @@ module Admin
     end
 
     private
+      # Filtro: esconde a tela quando o ajuste de horário está desligado.
+      #
+      # Argumentos:: nenhum.
+      # Retorno:: +nil+.
+      # Efeitos colaterais:: responde 404 quando Relogio.ajustavel? é falso.
       def exigir_relogio_ajustavel
         head :not_found unless Relogio.ajustavel?
       end
 
+      # Filtro: carrega o relógio do sistema.
+      #
+      # Argumentos:: nenhum.
+      # Retorno:: o Relogio.
+      # Efeitos colaterais:: define +@relogio+; pode criar o registro.
       def carregar_relogio
         @relogio = Relogio.atual
       end
