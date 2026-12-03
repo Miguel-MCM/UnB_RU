@@ -13,17 +13,23 @@
         <% if @restaurante %>
           · <span id="ponto-de-acesso">Restaurante: <strong><%= @restaurante.nome %></strong></span>
           (<%= link_to "Trocar restaurante", operador_ponto_de_acesso_path %>)
-        <% end %>
-        <% if @catraca %>
+          <% if @restaurante.catracas.any? %>
+            · <span>Catraca:
+              <% if @catraca %>
+                <strong><%= @catraca.nome %></strong>
+                (<%= links_de_catracas(@restaurante, @catraca, :operador_terminal_path) %>)
+              <% else %>
+                <%= links_de_catracas(@restaurante, nil, :operador_terminal_path) %>
+              <% end %>
+            </span>
+          <% end %>
+        <% elsif @catraca %>
           · Catraca: <strong><%= @catraca.nome %></strong>
         <% end %>
         · <span class="terminal__tarifa">Tarifa vigente: <%= reais(@tarifa) %></span>
       </p>
     </div>
-    <div class="relogio">
-      <p class="eyebrow">Horário oficial</p>
-      <p class="relogio__hora"><%= l(Time.current, format: "%H:%M") %></p>
-    </div>
+    <%= render "operador/relogio" %>
   </section>
 
   <div class="terminal__grid">
@@ -75,7 +81,7 @@
   <section class="card painel validacoes" id="historico">
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
       <h2 class="painel__titulo"><%= icon(:receipt) %> <%= @catraca ? "Histórico da Catraca (#{@catraca.nome})" : "Últimas Validações Registradas" %></h2>
-      <%= link_to "Consultar histórico local", operador_historico_path, class: "button button--secondary" %>
+      <%= link_to "Consultar histórico local", (@catraca ? operador_historico_path(catraca_id: @catraca.id) : operador_historico_path), class: "button button--secondary" %>
     </div>
 
     <% if @ultimos_acessos.any? %>

@@ -57,4 +57,23 @@
       <p class="painel__vazio">Nenhuma catraca selecionada para gerenciamento.</p>
     <% end %>
   </section>
+
+  <% if current_restaurante && current_restaurante.catracas.any? %>
+    <section class="card painel painel--espaco" id="selecionar-catraca">
+      <h2 class="painel__titulo"><%= icon(:sensors) %> Catracas do restaurante <%= current_restaurante.nome %></h2>
+      <p class="painel__ajuda">
+        Selecione a catraca que deseja gerenciar ou auditar o histórico local:
+      </p>
+      <div class="painel__opcoes">
+        <% current_restaurante.catracas.each do |catraca| %>
+          <%= link_to operador_historico_path(catraca_id: catraca.id),
+                class: "button #{catraca == @catraca ? 'button--primary' : 'button--secondary'}" do %>
+            <%= icon(:sensors) %>
+            <%= catraca.nome %>
+            <%= "(Selecionada)" if catraca == @catraca %>
+          <% end %>
+        <% end %>
+      </div>
+    </section>
+  <% end %>
 </div>

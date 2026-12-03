@@ -19,6 +19,29 @@ RSpec.describe InscricaoFastpass, type: :model do
     expect(estudante.inscricoes_fastpass.do_dia.do_turno(almoco)).to eq([ inscricao ])
   end
 
+  it "não sorteia a inscrição quando o sorteio automático está desligado" do
+    expect(inscrever(almoco.time_frames.first)).to be_inscrito
+  end
+
+  it "sorteia e notifica a inscrição quando o sorteio automático está ligado" do
+    allow(Rails.configuration.x.fastpass).to receive(:sorteio_automatico).and_return(true)
+
+    inscricao = inscrever(almoco.time_frames.first)
+
+    expect(inscricao).to be_sorteado
+    expect(inscricao.notificacao).to be_contemplado
+  end
+
+  it "não sorteia a inscrição recusada com o sorteio automático ligado" do
+    allow(Rails.configuration.x.fastpass).to receive(:sorteio_automatico).and_return(true)
+    inscrever(almoco.time_frames.first)
+
+    recusada = inscrever(almoco.time_frames.last)
+
+    expect(recusada).not_to be_persisted
+    expect(recusada.errors).not_to be_empty
+  end
+
   it "recusa um segundo time-frame no mesmo turno" do
     inscrever(almoco.time_frames.first)
     segunda = inscrever(almoco.time_frames.last)
@@ -26,6 +49,19 @@ RSpec.describe InscricaoFastpass, type: :model do
     expect(segunda).not_to be_persisted
     expect(segunda.errors[:base]).to include("Só é permitido um time-frame por turno")
     expect(estudante.inscricoes_fastpass.count).to eq(1)
+  end
+
+  it "trata violação de unicidade no banco ao inscrever" do
+    allow(InscricaoFastpass).to receive(:new).and_wrap_original do |metodo, **kwargs|
+      metodo.call(**kwargs).tap do |registro|
+        allow(registro).to receive(:save).and_raise(ActiveRecord::RecordNotUnique)
+      end
+    end
+
+    inscricao = inscrever(almoco.time_frames.first)
+
+    expect(inscricao).not_to be_persisted
+    expect(inscricao.errors[:base]).to include("Só é permitido um time-frame por turno")
   end
 
   it "permite inscrições em turnos diferentes" do
@@ -142,6 +178,24 @@ RSpec.describe InscricaoFastpass, type: :model do
 
       expect(InscricaoFastpass.find(inscricao.id).notificar!(agora + 1.minute)).to eq(primeira)
       expect(Notificacao.count).to eq(1)
+    end
+
+    it "retorna a notificação existente quando ocorre corrida na criação" do
+      inscricao.sorteado!
+      instancia_desatualizada = InscricaoFastpass.find(inscricao.id)
+      instancia_desatualizada.notificacao # carrega nil em memória antes da corrida
+
+      primeira = inscricao.notificar!(agora)
+
+      expect(instancia_desatualizada.notificar!(agora + 1.minute)).to eq(primeira)
+      expect(Notificacao.count).to eq(1)
+    end
+
+    it "propaga o erro se falhar a criação sem existir notificação prévia" do
+      inscricao.sorteado!
+      allow(inscricao).to receive(:mensagem_da_notificacao).and_return("")
+
+      expect { inscricao.notificar!(agora) }.to raise_error(ActiveRecord::RecordInvalid)
     end
   end
 
