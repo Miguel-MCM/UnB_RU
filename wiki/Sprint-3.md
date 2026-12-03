@@ -3,6 +3,8 @@
 O foco desta sprint é refatorar e documentar o código, seguindo o capítulo 9 do livro ESaaS (edição 1.2.1). Esta página registra o que foi refatorado e compara as métricas antes e depois.
 
 - **Branch de entrega:** [`sprint3`](https://github.com/Miguel-MCM/UnB_RU/tree/sprint3)
+- **Vídeo de apresentação:** [youtu.be/MduutlpXYtY](https://youtu.be/MduutlpXYtY?is=edtL1oR0_PTacf9k)
+- **Release:** [Entrega-3](https://github.com/Miguel-MCM/UnB_RU/releases/tag/Entrega-3)
 - **Kanban:** [UnB RU](https://github.com/users/Miguel-MCM/projects/1/views/2)
 - **Baseline:** [`docs/sprint3-baseline.md`](https://github.com/Miguel-MCM/UnB_RU/blob/sprint3/docs/sprint3-baseline.md), medido no commit `de86247` (o fim da Sprint 2)
 
@@ -28,25 +30,100 @@ O trabalho foi dividido por área do sistema: cada grupo é dono de um conjunto 
 | 3 | FastPass, turnos e sorteio | João Borges ([@jpbsaraiva](https://github.com/jpbsaraiva)) | [#42](https://github.com/Miguel-MCM/UnB_RU/pull/42) | concluído e mergeado na `sprint3` |
 | 4 | Área do estudante: cardápio, recarga e extrato | Matheus ([@matheusindio](https://github.com/matheusindio)) | [#43](https://github.com/Miguel-MCM/UnB_RU/pull/43) | concluído e mergeado na `sprint3` |
 
+Depois dos quatro grupos, o [PR #44](https://github.com/Miguel-MCM/UnB_RU/pull/44) trouxe ajustes de uso (relógio do sistema ajustável pelo administrador, seletor de catraca no terminal, sorteio automático do FastPass em desenvolvimento e geração do cardápio pelo JSON). Ele foi medido com os mesmos critérios antes do merge; veja [Ajustes finais](#ajustes-finais-pr-44).
+
 ## Resumo geral
 
-As colunas intermediárias mostram o avanço progressivo com as refatorações. A coluna **Final** consolida o resultado após o merge dos quatro grupos na branch `sprint3`.
+As colunas intermediárias mostram o avanço progressivo com as refatorações. A coluna **Final** foi medida na branch `sprint3` depois do merge dos quatro grupos e do PR #44 (commit `9a42e0e`).
 
 | Métrica | Antes | Depois do grupo 2 | Depois do grupo 4 | Final |
 |---|---|---|---|---|
-| Score do RubyCritic | 93.23 | 93.24 | 93.32 | **93.61** |
-| Cobertura do RSpec, total | 98.40% | 98.56% | 98.71% | **99.63%** |
+| Score do RubyCritic | 93.23 | 93.24 | 93.32 | **92.97** |
+| Cobertura do RSpec, total | 98.40% | 98.56% | 98.71% | **99.68%** |
 | Cobertura dos models | 98.98% | 99.00% | 99.27% | **100%** |
 | Cobertura dos controllers | 98.26% | 98.63% | 98.64% | **100%** |
 | Arquivos de model ou controller abaixo de 90% | 1 | 0 | 0 | **0** |
 | Métodos com Flog ≥ 20 | 10 | 8 | 5 | **0** |
 | Métodos com Flog ≥ 18 | 16 | 13 | 8 | **0** |
 | Métodos com ABC ≥ 20 | 3 | 2 | 2 | **0** |
-| RDoc de `app/models` e `app/controllers` | 10.95% | 36.96% | 68.57% | **99.34%** (100% dos métodos) |
-| Exemplos do RSpec | 276 | 290 | 293 | **341** |
+| RDoc de `app/models` e `app/controllers` | 10.95% | 36.96% | 68.57% | **100%** |
+| Exemplos do RSpec | 276 | 290 | 293 | **390** |
 | Cenários do Cucumber passando | 82 de 82 | 82 de 82 | 82 de 82 | **82 de 82** |
 
-O score do RubyCritic é uma média por arquivo e quase não se move até que os métodos mais complexos, que são dos grupos 1, 3 e 4, sejam refatorados.
+O score do RubyCritic é uma média por arquivo e quase não se move até que os métodos mais complexos, que são dos grupos 1, 3 e 4, sejam refatorados. Logo após o merge dos quatro grupos ele chegou a 93.61; os arquivos novos do PR #44 (relógio do sistema e geração do cardápio) baixaram a média para 92.97, sem nenhum método acima do limite. O maior Flog do projeto é 17.6 (`StatementsController#export_pdf`) e todo arquivo de `app/` tem 100% de cobertura. O RDoc chega a 100% também com os métodos privados e com `app/helpers` e `app/pdfs` (`rdoc -C --all`, 296 itens).
+
+## Grupo 1 — Relatórios e gestão de restaurantes e catracas
+
+- **Responsável:** João Filipe ([@joaofiulipe](https://github.com/joaofiulipe))
+- **Código:** [PR #41](https://github.com/Miguel-MCM/UnB_RU/pull/41), branch `sprint3-relatorios`
+
+### Refatoração
+
+| Método | Flog antes | Flog depois | ABC antes | ABC depois |
+|---|---|---|---|---|
+| `AccessReportsController#load_report_data` | **67.7** | removido (`carregar_relatorio`: 8.9) | **48.35** | 7.07 |
+| `OperationReportPdf#render` | **49.1** | 7.0 | **27.46** | 5.10 |
+| `AccessReportsController#export_pdf` | 19.7 | 7.8 | 15.33 | 6.40 |
+| `Admin::CatracasController#create` | 18.6 | 10.7 | 14.18 | 9.43 |
+
+O que mudou em cada método e por quê:
+
+- **`AccessReportsController#load_report_data`** era o método mais complexo do projeto. Num único bloco, o controller filtrava os acessos por restaurante e por catraca, validava se a catraca pertencia ao restaurante, montava a mensagem de erro e agrupava os totais. Isso é regra de negócio no controller, o que fere o MVC do projeto. Toda essa lógica foi para o PORO `RelatorioAcessos` (`app/models/relatorio_acessos.rb`), que recebe os filtros e expõe `acessos`, `vazio?`, `impedimento_de_exportacao` e `totais_agrupados`. O controller passou a só montar o relatório (`carregar_relatorio`) e renderizar.
+- **`AccessReportsController#export_pdf`** repetia as checagens de erro e de relatório vazio. Agora pergunta ao relatório se há impedimento (`RelatorioAcessos#impedimento_de_exportacao`) e delega o envio ao método privado `enviar_pdf`.
+- **`OperationReportPdf#render`** montava o cabeçalho, as linhas da tabela e o total num bloco só do Prawn. Foi quebrado nos métodos privados `cabecalho`, `tabela`, `linha` e `totais`, no mesmo estilo do `ExtratoPdf`.
+- **`Admin::CatracasController#create`** estava perto do limite de 18. A busca do restaurante virou o filtro `set_restaurante`, e as duas chamadas de `redirect_to` viraram uma só, com a mensagem escolhida antes.
+
+Métodos criados na refatoração:
+
+| Método | Flog | ABC | O que faz |
+|---|---|---|---|
+| `RelatorioAcessos#filtrar_catraca` | 12.3 | 11.22 | Filtra pela catraca e detecta a catraca de outro restaurante |
+| `RelatorioAcessos#totais_agrupados` | 11.7 | 9.95 | Conta os acessos por restaurante ou por catraca |
+| `RelatorioAcessos#initialize` | 7.4 | 7.21 | Recebe os filtros e aplica restaurante e catraca |
+| `RelatorioAcessos#filtrar_restaurante` | 5.3 | 4.90 | Filtra pelo restaurante (vazio se não existir) |
+| `RelatorioAcessos#impedimento_de_exportacao` | 4.1 | 3.61 | Devolve o erro do filtro ou o aviso de relatório vazio |
+| `RelatorioAcessos#catracas_do_filtro` | 1.5 | 1.41 | Catracas onde procurar: as do restaurante ou todas |
+| `RelatorioAcessos#vazio?` | 1.0 | 1.00 | Indica se não há acessos para exportar |
+| `AccessReportsController#carregar_relatorio` | 8.9 | 7.07 | Monta o `RelatorioAcessos` a partir dos parâmetros |
+| `AccessReportsController#enviar_pdf` | 7.2 | 6.16 | Gera e envia o PDF |
+| `OperationReportPdf#linha` | 15.2 | 12.17 | Converte um acesso numa linha da tabela |
+| `OperationReportPdf#cabecalho` | 7.2 | 5.10 | Título e filtro do relatório |
+| `OperationReportPdf#tabela` | 6.7 | 5.20 | Tabela com cabeçalho e uma linha por acesso |
+| `OperationReportPdf#totais` | 3.8 | 3.00 | Total de acessos exportados |
+| `Admin::CatracasController#set_restaurante` | 3.7 | 3.16 | Carrega o restaurante da rota |
+
+### Cobertura dos testes
+
+| Arquivo | Antes | Depois |
+|---|---|---|
+| `app/controllers/access_reports_controller.rb` | 94.60% | 100% |
+| `app/controllers/admin/catracas_controller.rb` | 95.20% | 100% |
+| `app/controllers/admin/restaurantes_controller.rb` | 96.00% | 100% |
+| `app/controllers/admin/base_controller.rb` | 100% | 100% |
+| `app/models/relatorio_acessos.rb` | não existia | 100% |
+| `app/models/restaurante.rb` | 100% | 100% |
+| `app/models/catraca.rb` | 100% | 100% |
+| `app/pdfs/operation_report_pdf.rb` | 100% | 100% |
+| `app/helpers/application_helper.rb` | 100% | 100% |
+
+### Happy path e sad path
+
+O `gestao_restaurantes_catracas.feature` só tinha cenários de sucesso. Os sad paths entraram no RSpec, sem alterar o `.feature`.
+
+| Spec | Happy path | Sad path |
+|---|---|---|
+| `spec/models/relatorio_acessos_spec.rb` (novo) | Todos os acessos sem filtro; filtro por restaurante, por catraca e pelos dois; totais por restaurante e por catraca | Parâmetros vazios; restaurante ou catraca inexistentes; catraca de outro restaurante (erro); agrupamento desconhecido; relatório vazio na exportação |
+| `spec/requests/admin/catracas_spec.rb` (novo) | Cadastrar, editar e remover catraca | Sem login; operador comum; nome em branco; nome repetido no restaurante; restaurante ou catraca inexistentes (404) |
+| `spec/requests/admin/restaurantes_spec.rb` | Formulários de cadastro e edição | **Novos:** operador comum; nome em branco; nome já usado; restaurante inexistente (404) |
+| `spec/requests/access_reports_spec.rb` | Relatório e filtros | **Novos:** restaurante ou catraca inexistentes; agrupamento desconhecido; sem login |
+| `spec/requests/operation_report_pdf_spec.rb` | **Novo:** "Todos" no filtro e total de acessos no PDF | **Novo:** catraca de outro restaurante não gera PDF |
+
+### RDoc
+
+| Medição | Antes | Depois |
+|---|---|---|
+| 8 arquivos do grupo + `relatorio_acessos.rb`, itens públicos | 6.9% (2 de 29) | 100% (39 de 39) |
+| Os mesmos arquivos, com os métodos privados | 5.9% (2 de 34) | 100% (53 de 53) |
 
 ## Grupo 2 — Catraca, terminal do operador e autenticação
 
@@ -155,6 +232,74 @@ def confirmar_passagem!
 
 Durante a sprint saiu o Brakeman 8.1.1, que acusa uma vulnerabilidade crítica de execução remota de código no Ruby 3.3.8 (CVE-2026-132825). Como o `bin/brakeman` exige a versão mais recente da gem, o job `scan_ruby` do CI falharia em qualquer PR. O PR #39 sobe o Ruby do projeto para 3.3.14 (`.ruby-version` e `Dockerfile`), o Brakeman para 8.1.1 e o Puma para 8.1.2, que corrige dois alertas do `bundler-audit`.
 
+## Grupo 3 — FastPass, turnos e sorteio
+
+- **Responsável:** João Borges ([@jpbsaraiva](https://github.com/jpbsaraiva))
+- **Código:** [PR #42](https://github.com/Miguel-MCM/UnB_RU/pull/42), branch `sprint3-fastpass`
+
+### Refatoração
+
+| Método | Flog antes | Flog depois | ABC antes | ABC depois |
+|---|---|---|---|---|
+| `InscricaoFastpass.contemplada_de` | **26.1** | 4.7 | 19.34 | 4.47 |
+| `HorarioEmMinutos#horario` | **21.0** | 4.7 | — | 2.45 |
+| `InscricoesFastpassController#create` | **20.3** | 9.4 | 16.25 | 8.25 |
+| `Admin::TimeFramesController#create` | 19.6 | 12.2 | 15.17 | 10.20 |
+
+O que mudou em cada método e por quê:
+
+- **`InscricaoFastpass.contemplada_de`** buscava as inscrições contempladas do dia e, no mesmo método, escolhia a melhor por três critérios encadeados (time-frame que cobre o momento, turno que cobre o momento e menor distância). A consulta foi para `contempladas_do_dia` e a escolha para `selecionar_por_horario`. As perguntas sobre horário passaram a ser feitas à própria inscrição (`cobre_momento?`, `turno_cobre_momento?` e `distancia_em_minutos`), em vez de navegar por `inscricao.sorteio.turno`.
+- **`HorarioEmMinutos#horario`**: o Flog somava a macro `horario(*atributos)`, que definia leitor e escritor dentro de um laço, com o método de instância de mesmo nome. A macro passou a delegar para `definir_acessores_horario`, que usa `definir_leitor_horario` e `definir_escritor_horario`. A assinatura pública de `HorarioEmMinutos.minutos_do`, usada pelos grupos 2 e 3, não mudou.
+- **`InscricoesFastpassController#create`** tinha duas chamadas de `redirect_to` com mensagens montadas em linha. A escolha da mensagem foi para `flash_da_inscricao`, e o controller faz um único redirecionamento.
+- **`Admin::TimeFramesController#create`** seguiu o mesmo padrão, com `flash_da_divisao`.
+
+Métodos criados na refatoração:
+
+| Método | Flog | ABC | O que faz |
+|---|---|---|---|
+| `InscricaoFastpass.selecionar_por_horario` | 9.2 | 8.37 | Escolhe a inscrição pelos três critérios de horário |
+| `InscricaoFastpass.contempladas_do_dia` | 9.0 | 6.00 | Inscrições contempladas do estudante no restaurante e no dia |
+| `InscricaoFastpass#turno_cobre_momento?` | 3.6 | 3.00 | Indica se o turno da inscrição cobre o minuto |
+| `InscricaoFastpass#cobre_momento?` | 2.2 | 2.00 | Indica se o time-frame da inscrição cobre o minuto |
+| `InscricaoFastpass#distancia_em_minutos` | 2.2 | 2.00 | Distância entre o minuto e o time-frame |
+| `HorarioEmMinutos#definir_leitor_horario` | 9.0 | 3.16 | Define o leitor `"HH:MM"` de um horário |
+| `HorarioEmMinutos#definir_escritor_horario` | 7.8 | 4.24 | Define o escritor que converte `"HH:MM"` em minutos |
+| `HorarioEmMinutos#definir_acessores_horario` | 2.4 | 2.00 | Define o par leitor e escritor |
+| `InscricoesFastpassController#flash_da_inscricao` | 8.5 | 7.28 | Mensagem de sucesso ou os erros da inscrição |
+| `Admin::TimeFramesController#flash_da_divisao` | 3.7 | 3.16 | Mensagem de sucesso ou os erros da divisão do turno |
+
+### Cobertura dos testes
+
+| Arquivo | Antes | Depois |
+|---|---|---|
+| `app/models/inscricao_fastpass.rb` | 93.80% | 100% |
+| `app/models/sorteio.rb` | 100% | 100% |
+| `app/models/turno.rb` | 100% | 100% |
+| `app/models/time_frame.rb` | 100% | 100% |
+| `app/models/notificacao.rb` | 100% | 100% |
+| `app/models/concerns/horario_em_minutos.rb` | 100% | 100% |
+| `app/controllers/fastpass_controller.rb` | 100% | 100% |
+| `app/controllers/inscricoes_fastpass_controller.rb` | 100% | 100% |
+| `app/controllers/notificacoes_controller.rb` | 100% | 100% |
+| `app/controllers/admin/turnos_controller.rb` | 100% | 100% |
+| `app/controllers/admin/time_frames_controller.rb` | 100% | 100% |
+
+### Happy path e sad path
+
+| Spec | Happy path | Sad path |
+|---|---|---|
+| `spec/models/inscricao_fastpass_spec.rb` | Inscrição no time-frame, escolha da inscrição contemplada pelo horário e notificação do resultado | Já existiam: segundo time-frame no mesmo turno, inscrições encerradas, time-frame de outro turno, inscrições de outro restaurante ou dia. **Novos:** violação do índice único ao inscrever; corrida na criação da notificação devolve a existente; erro propagado quando não há notificação prévia |
+| `spec/models/notificacao_spec.rb` | Notificação válida | **Novo:** usuário e inscrição obrigatórios |
+| `spec/requests/fastpass_spec.rb` | Turnos e time-frames disponíveis | Já existia: exige login. **Novos:** estado vazio sem turnos; turno sem time-frames não mostra o botão de inscrição |
+| `spec/requests/inscricoes_fastpass_spec.rb`, `notificacoes_spec.rb` e `admin/turnos_spec.rb` | Inscrição, notificações e cadastro de turnos | Já cobriam: sem login, segundo time-frame no mesmo turno, inscrições encerradas, sem notificações, operador comum, término antes do início e turno sobreposto |
+
+### RDoc
+
+| Medição | Antes | Depois |
+|---|---|---|
+| 11 arquivos do grupo, itens públicos | 34.2% (13 de 38) | 100% (42 de 42) |
+| 11 arquivos do grupo, com os métodos privados | 25.5% (13 de 51) | 100% (60 de 60) |
+
 ## Grupo 4 — Área do estudante: cardápio, recarga e extrato
 
 - **Responsável:** Matheus ([@matheusindio](https://github.com/matheusindio))
@@ -257,6 +402,18 @@ def create
 | 11 arquivos do Grupo 4, incluindo métodos privados | 0% (0 de 74) | **100% (74 de 74)** |
 | Projeto (`rdoc -C app/models app/controllers`) | 36.96% | **68.57%** |
 
+## Ajustes finais (PR #44)
+
+O [PR #44](https://github.com/Miguel-MCM/UnB_RU/pull/44) chegou depois dos quatro grupos e foi conferido com os mesmos critérios antes do merge. Na primeira medição, dois métodos passavam de 20 no Flog e um helper tinha 87.5% de cobertura. Os três problemas foram corrigidos no próprio PR:
+
+| Método | Flog antes | Flog depois | ABC depois | O que mudou |
+|---|---|---|---|---|
+| `InscricaoFastpass.inscrever!` | **20.9** | 9.1 | 7.35 | O sorteio automático (só em desenvolvimento) saiu do controller e foi para o model. A gravação com lock no turno foi para `gravar_inscricao` (9.6). A inscrição agora é criada antes do lock, então a violação do índice único nunca encontra a variável vazia |
+| `Menu.atributos_do_json` | **20.3** | 12.1 | 9.22 | Os campos do arquivo `cardapio.json` viraram as constantes `CAMPOS_DO_CAFE` e `CAMPOS_DO_PRATO`, lidas por `Menu.extrair` (2.3) |
+
+- **Cobertura:** o `inscricoes_fastpass_controller.rb` tinha caído para 85.71%, com um ramo `if Rails.env.development?` que nunca rodava nos testes; ao ir para o model, voltou a 100%. O ramo do jantar de `app/helpers/menus_helper.rb` passou a ser testado em `spec/helpers/menus_helper_spec.rb` (87.5% → 100%).
+- **RDoc:** ganharam documentação `Relogio::SENTIDOS`, `Relogio#horario_simulado`, `ApplicationRecord` e os métodos privados de `Relogio` e `Admin::RelogiosController`.
+
 ## Conclusão da Sprint 3
 
 Todos os 4 grupos concluíram suas refatorações, testes e documentações, com os respectivos Pull Requests mergeados na branch principal de entrega (`sprint3`):
@@ -265,5 +422,8 @@ Todos os 4 grupos concluíram suas refatorações, testes e documentações, com
 2. **Grupo 2:** [PR #39](https://github.com/Miguel-MCM/UnB_RU/pull/39) — Catraca, terminal do operador e autenticação (Miguel)
 3. **Grupo 3:** [PR #42](https://github.com/Miguel-MCM/UnB_RU/pull/42) — FastPass, turnos e sorteio (João Borges)
 4. **Grupo 4:** [PR #43](https://github.com/Miguel-MCM/UnB_RU/pull/43) — Área do estudante: cardápio, recarga e extrato (Matheus)
+5. **Ajustes finais:** [PR #44](https://github.com/Miguel-MCM/UnB_RU/pull/44) — relógio do sistema, seletor de catraca e geração do cardápio (João Filipe)
 
-Com isso, o projeto atingiu **100% de cobertura nos models e controllers**, **zero métodos com Flog ou ABC ≥ 18**, **100% dos métodos documentados com RDoc**, todas as auditorias de segurança (Brakeman, Bundler-Audit) zeradas, RuboCop sem nenhuma ofensa e a suíte completa de 82 cenários BDD preservada e passando.
+Com isso, o projeto atingiu **100% de cobertura em todos os arquivos de `app/`**, **nenhum método com Flog ou ABC ≥ 18**, **100% do RDoc** (também com os métodos privados), Brakeman sem alertas, RuboCop sem ofensas e os 82 cenários do Cucumber passando sem nenhum `.feature` alterado.
+
+O código final está no [PR da `sprint3` para a `main`](https://github.com/Miguel-MCM/UnB_RU/pulls?q=is%3Apr+head%3Asprint3) e na release [Entrega-3](https://github.com/Miguel-MCM/UnB_RU/releases/tag/Entrega-3). O vídeo de apresentação está em [youtu.be/MduutlpXYtY](https://youtu.be/MduutlpXYtY?is=edtL1oR0_PTacf9k).
